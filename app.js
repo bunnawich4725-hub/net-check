@@ -25,6 +25,12 @@ function netType() {
   const e = conn.effectiveType ? conn.effectiveType.toUpperCase() : '';
   return [t, e && ('ระดับ ' + e)].filter(Boolean).join(' ') || 'ไม่ทราบ';
 }
+function coloText() {
+  if (!meta || !meta.colo) return 'ยังไม่ทราบ';
+  const c = meta.colo;
+  if (typeof c === 'object') return [c.city, c.cca2 || c.country].filter(Boolean).join(' · ') || c.iata || 'ไม่ทราบ';
+  return c + (meta.city ? ' · ' + meta.city : '');
+}
 function showStatus() {
   const on = navigator.onLine;
   $('net').classList.toggle('off', !on);
@@ -35,7 +41,7 @@ function showStatus() {
     ['Chrome ประมาณ ping', conn && conn.rtt ? conn.rtt + ' ms' : 'ไม่มีข้อมูล'],
     ['ประหยัดเน็ต', conn && 'saveData' in conn ? (conn.saveData ? 'เปิด' : 'ปิด') : 'ไม่มีข้อมูล'],
     ['ผู้ให้บริการ', meta && meta.asOrganization ? meta.asOrganization : 'ยังไม่ทราบ'],
-    ['เซิร์ฟเวอร์ที่วัด', meta && meta.colo ? meta.colo + (meta.city ? ' · ' + meta.city : '') : 'ยังไม่ทราบ']
+    ['เซิร์ฟเวอร์ที่วัด', coloText()]
   ];
   $('info').innerHTML = '';
   for (const [k, v] of rows) {
@@ -86,10 +92,11 @@ function setDial(mbps, unit = 'Mbps') {
   $('unit').textContent = unit;
   const pct = unit === 'ms' ? Math.min(100, mbps / 3) : Math.min(100, Math.log10(1 + mbps) / Math.log10(1001) * 100);
   $('arc').setAttribute('stroke-dasharray', pct.toFixed(1) + ' 100');
+  $('arc').style.opacity = pct < 0.5 ? 0 : 1;
 }
 
 /* ---------- download ---------- */
-async function download(ms, onLive) {
+async function download(ms, cap, onLive) {
   let bytes = 0, stop = false, errs = 0;
   const ctls = new Set(), marks = [];
   const start = performance.now();
@@ -100,10 +107,11 @@ async function download(ms, onLive) {
         const r = await fetch(CF + '/__down?bytes=' + size + '&r=' + rnd(), { cache: 'no-store', signal: ctl.signal });
         if (!r.ok) throw new Error('http ' + r.status);
         const rd = r.body.getReader();
-        for (;;) { const { done, value } = await rd.read(); if (done) break; bytes += value.length; }
+        for (;;) { const { done, value } = await rd.read(); if (done) break; bytes += value.length; if (bytes >= cap) { stop = true; ctls.forEach(c => c.abort()); break; } }
       } catch (e) { if (!stop && ++errs > 6) break; if (!stop) await sleep(300); }
       ctls.delete(ctl);
-      size = Math.min(size * 2, 25e6);
+      if (bytes >= cap) stop = true;
+      size = Math.min(size * 2, 1e7);
     }
   }
   const tick = setInterval(() => {
@@ -116,7 +124,8 @@ async function download(ms, onLive) {
   stop = true; ctls.forEach(c => c.abort()); clearInterval(tick);
   await Promise.allSettled(ws);
   const t = performance.now() - start;
-  const from = marks.find(m => m[0] >= 1500) || marks[0] || [0, 0];
+  const skip = Math.min(1500, t * 0.3);
+  const from = marks.find(m => m[0] >= skip) || marks[0] || [0, 0];
   if (!bytes) throw new Error('down');
   const mbps = t - from[0] > 300 ? (bytes - from[1]) * 8 / ((t - from[0]) / 1000) / 1e6 : bytes * 8 / (t / 1000) / 1e6;
   return { mbps, bytes };
@@ -138,7 +147,7 @@ function postOnce(blob, reg) {
     x.send(blob);
   });
 }
-async function upload(ms, onLive) {
+async function upload(ms, cap, onLive) {
   const blobs = { s: randomBlob(25e4), m: randomBlob(1e6), l: randomBlob(4e6) };
   let bytes = 0, stop = false, errs = 0;
   const xs = new Set(), done = [];
@@ -149,7 +158,7 @@ async function upload(ms, onLive) {
       const t0 = performance.now();
       try {
         const ok = await postOnce(b, x => xs.add(x));
-        if (ok) { bytes += b.size; done.push([performance.now() - start, bytes]); onLive(b.size * 8 / ((performance.now() - t0) / 1000) / 1e6); }
+        if (ok) { bytes += b.size; if (bytes >= cap) stop = true; done.push([performance.now() - start, bytes]); onLive(b.size * 8 / ((performance.now() - t0) / 1000) / 1e6); }
         const took = performance.now() - t0;
         if (took < 700) b = b === blobs.s ? blobs.m : blobs.l;
       } catch { if (!stop && ++errs > 6) break; if (!stop) await sleep(300); }
@@ -161,7 +170,7 @@ async function upload(ms, onLive) {
   await Promise.allSettled(ws);
   if (!bytes) throw new Error('up');
   const t = done[done.length - 1][0];
-  const from = done.find(d => d[0] >= 1500);
+  const from = done.find(d => d[0] >= Math.min(1500, t * 0.3));
   const mbps = from && t - from[0] > 500 ? (bytes - from[1]) * 8 / ((t - from[0]) / 1000) / 1e6 : bytes * 8 / (t / 1000) / 1e6;
   return { mbps, bytes };
 }
@@ -215,14 +224,14 @@ $('start').addEventListener('click', async () => {
     $('vJit').textContent = Math.round(res.jitter);
 
     $('phase').textContent = 'กำลังวัดความเร็วโหลดลง';
-    const dn = await download(8000, v => setDial(v));
+    const dn = await download(8000, 40e6, v => setDial(v));
     res.down = dn.mbps; used += dn.bytes;
     $('vDown').textContent = fmt(res.down);
 
     $('phase').textContent = 'กำลังวัดความเร็วอัปโหลด';
     setDial(0);
     try {
-      const up = await upload(8000, v => setDial(v));
+      const up = await upload(8000, 15e6, v => setDial(v));
       res.up = up.mbps; used += up.bytes;
       $('vUp').textContent = fmt(res.up);
     } catch { res.up = null; $('vUp').textContent = 'ไม่ได้'; }
