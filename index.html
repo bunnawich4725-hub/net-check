@@ -27,10 +27,6 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;fl
 .dot{width:10px;height:10px;border-radius:50%;background:var(--good);flex:none}
 .off .dot{background:var(--pink)}
 section{background:var(--panel);border-radius:18px;padding:18px;margin-top:14px}
-.dial{display:grid;place-items:center;position:relative;margin:6px auto 0;max-width:320px}
-.dial svg{width:100%;height:auto;display:block}
-.dial .read{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding-top:18%}
-.big{font-size:52px;font-weight:300;line-height:1.05}
 .phase{font-size:15px;color:var(--soft);min-height:24px}
 button{font:inherit;color:inherit;border:0;cursor:pointer;border-radius:14px;min-height:48px;padding:10px 18px}
 button:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
@@ -63,7 +59,69 @@ label.sw input{width:22px;height:22px;accent-color:var(--sky)}
 table{width:100%;border-collapse:collapse}
 .scroll{overflow-x:auto}
 .err{color:var(--pink);font-size:15px;margin-top:8px}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.scene{position:relative;border-radius:16px;overflow:hidden;margin-top:4px;background:#0d2c4a}
+.scene svg{display:block;width:100%;height:auto}
+.say{position:absolute;left:12px;right:12px;top:10px;font-size:15px;line-height:1.35;color:var(--ink);text-shadow:0 1px 2px #0008}
+.read{text-align:center;margin-top:8px}
+.big{font-size:34px;font-weight:600;line-height:1.1}
+.stars circle{fill:#cfe9ff;opacity:.6}
+.cl{fill:#1e4a72}
+.lines line{stroke:#8fd3ff;stroke-width:3;stroke-linecap:round;opacity:0}
+.bot *{transform-box:fill-box}
+.legL,.legR{transform-origin:50% 0}
+.armL,.armR{transform-origin:50% 10%}
+.ring{opacity:0;transform-origin:center}
+.flame,.parcel,.sweat,.zz,.sparkle,.plug,.m-flat,.m-sad{opacity:0}
+.zz text{fill:#9fb8cc;font:700 14px sans-serif}
+.sparkle path{fill:#ffd166}
+.eye{transform-origin:center;animation:blink 4s infinite}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+@keyframes bob{50%{transform:translateY(-3px)}}
+@keyframes legA{0%,100%{transform:rotate(28deg)}50%{transform:rotate(-28deg)}}
+@keyframes legB{0%,100%{transform:rotate(-28deg)}50%{transform:rotate(28deg)}}
+@keyframes hop{50%{transform:translateY(-6px)}}
+@keyframes road{to{stroke-dashoffset:-40}}
+@keyframes cloud{to{transform:translateX(-320px)}}
+@keyframes ring{0%{opacity:.9;transform:scale(.6)}100%{opacity:0;transform:scale(3.2)}}
+@keyframes flick{50%{transform:scaleX(.75)}}
+@keyframes float{0%{opacity:0;transform:translateY(6px)}30%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
+@keyframes wobble{0%,100%{transform:rotate(0)}25%{transform:rotate(-6deg)}75%{transform:rotate(6deg)}}
+@keyframes tw{50%{opacity:.15}}
+@keyframes spark{0%,100%{opacity:0;transform:scale(.5)}50%{opacity:1;transform:scale(1)}}
+.scene{--sp:.6s}
+.body{animation:bob 2.4s ease-in-out infinite}
+.stars circle:nth-child(2n){animation:tw 3s infinite}
+/* moving states */
+.scene[data-s=run] .legL,.scene[data-s=up] .legL,.scene[data-s=watch] .legL{animation:legA var(--sp) linear infinite}
+.scene[data-s=run] .legR,.scene[data-s=up] .legR,.scene[data-s=watch] .legR{animation:legB var(--sp) linear infinite}
+.scene[data-s=run] .armL,.scene[data-s=watch] .armL{animation:legB var(--sp) linear infinite}
+.scene[data-s=run] .armR,.scene[data-s=watch] .armR{animation:legA var(--sp) linear infinite}
+.scene[data-s=run] .body,.scene[data-s=up] .body,.scene[data-s=watch] .body{animation:hop calc(var(--sp) / 2) ease-in-out infinite}
+.scene[data-s=run] .road,.scene[data-s=up] .road,.scene[data-s=watch] .road{animation:road calc(var(--sp) * .8) linear infinite}
+.scene[data-s=run] .clouds,.scene[data-s=up] .clouds,.scene[data-s=watch] .clouds{animation:cloud calc(var(--sp) * 30) linear infinite}
+.scene[data-s=run] .lines line{opacity:.6}
+.scene[data-t=walk] .lines line,.scene[data-t=jog] .lines line{opacity:0}
+.scene[data-t=rocket] .flame{opacity:1;transform-origin:100% 50%;animation:flick .15s infinite}
+.scene[data-s=up] .parcel{opacity:1}
+.scene[data-s=up] .armR{transform:rotate(180deg)}
+.scene[data-s=ping] .ring,.scene[data-s=watch] .ring{animation:ring 1.4s ease-out infinite}
+.scene[data-s=ping] .r2,.scene[data-s=watch] .r2{animation-delay:.7s}
+/* moods */
+.scene[data-m=good] .sparkle{animation:spark 1.6s infinite}
+.scene[data-m=good] .sparkle path:nth-child(2){animation-delay:.8s}
+.scene[data-m=ok] .m-happy{opacity:0}.scene[data-m=ok] .m-flat{opacity:1}
+.scene[data-m=bad] .m-happy{opacity:0}.scene[data-m=bad] .m-sad{opacity:1}
+.scene[data-m=bad] .sweat{opacity:1}
+.scene[data-s=down] .m-happy{opacity:0}.scene[data-s=down] .m-sad{opacity:1}
+.scene[data-s=down] .bot{filter:saturate(.3)}
+.scene[data-s=down] .antenna{transform-origin:50% 100%;transform:rotate(-35deg)}
+.scene[data-s=down] .eye{animation:none;transform:scaleY(.2)}
+.scene[data-s=down] .zz text{animation:float 2.4s infinite}
+.scene[data-s=down] .zz text:nth-child(2){animation-delay:.8s}.scene[data-s=down] .zz text:nth-child(3){animation-delay:1.6s}
+.scene[data-s=down] .plug{opacity:1;animation:wobble 1.2s infinite}
+.scene[data-s=down] .body{animation:none;transform:translateY(8px)}
+@media (prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -78,16 +136,56 @@ table{width:100%;border-collapse:collapse}
 
 <section aria-labelledby="t1">
   <h2 id="t1">วัดความเร็ว</h2>
-  <div class="dial">
-    <svg viewBox="0 0 200 140" aria-hidden="true">
-      <path d="M20 120 A80 80 0 1 1 180 120" fill="none" stroke="#1e4466" stroke-width="14" stroke-linecap="round"/>
-      <path id="arc" d="M20 120 A80 80 0 1 1 180 120" fill="none" stroke="#8fd3ff" stroke-width="14" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100" style="opacity:0"/>
+  <div class="scene" id="scene" data-s="idle" data-t="walk" role="img" aria-label="ปิงปิง ตัวการ์ตูนที่บอกผลการวัด">
+    <svg viewBox="0 0 320 200" aria-hidden="true">
+      <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#123a60"/><stop offset="1" stop-color="#0d2c4a"/></linearGradient>
+      </defs>
+      <rect width="320" height="200" fill="url(#sky)"/>
+      <g class="stars"><circle cx="40" cy="30" r="1.6"/><circle cx="110" cy="18" r="1.2"/><circle cx="250" cy="26" r="1.8"/><circle cx="290" cy="60" r="1.2"/><circle cx="70" cy="70" r="1"/></g>
+      <g class="clouds">
+        <g class="cl"><ellipse cx="60" cy="56" rx="26" ry="10"/><ellipse cx="76" cy="50" rx="16" ry="10"/></g>
+        <g class="cl"><ellipse cx="220" cy="40" rx="30" ry="11"/><ellipse cx="238" cy="33" rx="17" ry="11"/></g>
+        <g class="cl"><ellipse cx="380" cy="64" rx="24" ry="9"/><ellipse cx="394" cy="58" rx="14" ry="9"/></g>
+        <g class="cl"><ellipse cx="540" cy="44" rx="28" ry="10"/><ellipse cx="556" cy="37" rx="16" ry="10"/></g>
+      </g>
+      <rect y="168" width="320" height="32" fill="#0a2540"/>
+      <line class="road" x1="0" y1="182" x2="640" y2="182" stroke="#1e4466" stroke-width="4" stroke-dasharray="22 18"/>
+      <g class="lines"><line x1="70" y1="118" x2="100" y2="118"/><line x1="56" y1="134" x2="96" y2="134"/><line x1="76" y1="150" x2="104" y2="150"/></g>
+      <g class="bot">
+        <ellipse class="shadow" cx="160" cy="170" rx="30" ry="5" fill="#06182b"/>
+        <path class="flame" d="M128 128 q-26 6 -40 0 q14 -4 18 -10 q-12 -4 -20 -12 q20 2 42 10 z" fill="#ff5c8a"/>
+        <g class="body">
+          <g class="legs">
+            <rect class="legL" x="146" y="148" width="9" height="20" rx="4.5" fill="#5fb6e6"/>
+            <rect class="legR" x="165" y="148" width="9" height="20" rx="4.5" fill="#5fb6e6"/>
+          </g>
+          <rect class="armL" x="124" y="118" width="8" height="22" rx="4" fill="#5fb6e6"/>
+          <rect class="armR" x="188" y="118" width="8" height="22" rx="4" fill="#5fb6e6"/>
+          <g class="antenna">
+            <line x1="160" y1="102" x2="160" y2="84" stroke="#8fd3ff" stroke-width="4" stroke-linecap="round"/>
+            <circle cx="160" cy="80" r="6" fill="#ff5c8a"/>
+          </g>
+          <circle class="ring r1" cx="160" cy="80" r="10" fill="none" stroke="#8fd3ff" stroke-width="2.5"/>
+          <circle class="ring r2" cx="160" cy="80" r="10" fill="none" stroke="#8fd3ff" stroke-width="2.5"/>
+          <rect x="130" y="100" width="60" height="52" rx="16" fill="#8fd3ff"/>
+          <rect x="138" y="108" width="44" height="30" rx="10" fill="#0a2540"/>
+          <g class="eyes"><rect class="eye" x="148" y="114" width="7" height="11" rx="3.5" fill="#f2f7fb"/><rect class="eye" x="165" y="114" width="7" height="11" rx="3.5" fill="#f2f7fb"/></g>
+          <path class="m-happy" d="M152 129 q8 6 16 0" fill="none" stroke="#5fe0a8" stroke-width="2.5" stroke-linecap="round"/>
+          <path class="m-flat" d="M153 131 h14" fill="none" stroke="#ffd166" stroke-width="2.5" stroke-linecap="round"/>
+          <path class="m-sad" d="M152 133 q8 -6 16 0" fill="none" stroke="#ff5c8a" stroke-width="2.5" stroke-linecap="round"/>
+          <circle class="cheek" cx="141" cy="140" r="3" fill="#ff5c8a" opacity=".55"/><circle class="cheek" cx="179" cy="140" r="3" fill="#ff5c8a" opacity=".55"/>
+          <g class="parcel"><rect x="182" y="98" width="24" height="20" rx="3" fill="#ffd166"/><path d="M194 98 v20 M182 106 h24" stroke="#b58a1f" stroke-width="2"/></g>
+          <path class="sweat" d="M188 104 q5 8 0 11 q-5 -3 0 -11z" fill="#8fd3ff"/>
+        </g>
+        <g class="zz"><text x="196" y="96">z</text><text x="208" y="82">z</text><text x="222" y="66">Z</text></g>
+        <g class="sparkle"><path d="M104 92 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3z"/><path d="M220 112 l2 6 6 2 -6 2 -2 6 -2 -6 -6 -2 6 -2z"/></g>
+        <g class="plug"><path d="M226 156 h18 v-8 h10 v24 h-10 v-8 h-18z" fill="#9fb8cc"/><path d="M262 158 h4 M262 166 h4" stroke="#9fb8cc" stroke-width="3"/><path d="M276 150 l14 -6 M278 162 h16 M276 174 l14 6" stroke="#ff5c8a" stroke-width="3" stroke-linecap="round"/></g>
+      </g>
     </svg>
-    <div class="read">
-      <div class="big" id="now">0</div>
-      <div class="soft" id="unit">Mbps</div>
-    </div>
+    <div class="say" id="say" aria-live="polite">สวัสดี ผมชื่อปิงปิง กดเริ่มวัดได้เลย</div>
   </div>
+  <div class="read"><span class="big" id="now">0</span> <span class="soft" id="unit">Mbps</span></div>
   <p class="phase" id="phase" aria-live="polite">กดปุ่มด้านล่างเพื่อเริ่ม</p>
   <div class="row">
     <div><b id="vDown">-</b><span>โหลดลง Mbps</span></div>
@@ -136,6 +234,6 @@ table{width:100%;border-collapse:collapse}
   <p class="soft small" style="margin-top:8px">เก็บไว้ในมือถือเครื่องนี้เท่านั้น ใช้เซิร์ฟเวอร์วัดความเร็วของ Cloudflare</p>
 </section>
 </main>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

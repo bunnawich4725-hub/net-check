@@ -59,7 +59,7 @@ async function loadMeta() {
   showStatus();
 }
 addEventListener('online', () => { showStatus(); addLog('online'); });
-addEventListener('offline', () => { showStatus(); addLog('offline'); });
+addEventListener('offline', () => { showStatus(); addLog('offline'); if (!testing) scene('down', { say: 'มือถือบอกว่าไม่มีเน็ต ปิงปิงหลับไปก่อน' }); });
 if (conn && conn.addEventListener) conn.addEventListener('change', showStatus);
 
 /* ---------- single ping ---------- */
@@ -86,13 +86,36 @@ async function ping(timeout = 3000) {
   }
 }
 
-/* ---------- dial ---------- */
-function setDial(mbps, unit = 'Mbps') {
-  $('now').textContent = fmt(mbps);
+/* ---------- cartoon scene ---------- */
+const sc = $('scene');
+const tiers = [
+  [3, 'walk', '1.1s', 'เดินต้วมเตี้ยม เน็ตยังช้าอยู่'],
+  [15, 'jog', '.6s', 'วิ่งเหยาะๆ พอใช้ได้'],
+  [60, 'run', '.38s', 'วิ่งเต็มฝีเท้า เร็วดี'],
+  [150, 'dash', '.26s', 'วิ่งฉิวเลย เร็วมาก'],
+  [Infinity, 'rocket', '.2s', 'ติดจรวดแล้ว เร็วสุดๆ']
+];
+const tierOf = m => tiers.find(t => m < t[0]);
+function scene(s, opt = {}) {
+  sc.dataset.s = s;
+  sc.dataset.m = opt.mood || '';
+  if (opt.tier) { sc.dataset.t = opt.tier[1]; sc.style.setProperty('--sp', opt.tier[2]); }
+  if (opt.say) $('say').textContent = opt.say;
+}
+let lastTier = '';
+function setDial(v, unit = 'Mbps', mode) {
+  $('now').textContent = fmt(v);
   $('unit').textContent = unit;
-  const pct = unit === 'ms' ? Math.min(100, mbps / 3) : Math.min(100, Math.log10(1 + mbps) / Math.log10(1001) * 100);
-  $('arc').setAttribute('stroke-dasharray', pct.toFixed(1) + ' 100');
-  $('arc').style.opacity = pct < 0.5 ? 0 : 1;
+  if (unit === 'ms' || !mode) return;
+  const t = tierOf(v);
+  if (t[1] === lastTier) return;
+  lastTier = t[1];
+  scene(mode, { tier: t, say: mode === 'up' ? 'แบกของขึ้นไปส่ง (อัปโหลด) · ' + t[3] : 'กำลังโหลดลง · ' + t[3] });
+}
+function moodOf(r) {
+  if (r.down >= 25 && r.ping < 80) return ['good', 'เน็ตดีมาก ดูวิดีโอ 4K ก็สบาย'];
+  if (r.down < 5 || r.ping > 200) return ['bad', 'เน็ตช้า ปิงปิงเหนื่อยเลย ลองย้ายจุดหรือสลับ WiFi กับเน็ตมือถือดู'];
+  return ['ok', 'เน็ตใช้ได้ งานทั่วไปไม่มีปัญหา'];
 }
 
 /* ---------- download ---------- */
@@ -209,6 +232,8 @@ $('start').addEventListener('click', async () => {
   let used = 0;
   try {
     $('phase').textContent = 'กำลังวัด ping';
+    lastTier = '';
+    scene('ping', { say: 'ปิงปิงกำลังส่งสัญญาณ ดูว่าไปกลับเร็วแค่ไหน' });
     await ping();
     const ps = []; let lost = 0;
     for (let i = 0; i < 12; i++) {
@@ -224,14 +249,18 @@ $('start').addEventListener('click', async () => {
     $('vJit').textContent = Math.round(res.jitter);
 
     $('phase').textContent = 'กำลังวัดความเร็วโหลดลง';
-    const dn = await download(8000, 40e6, v => setDial(v));
+    lastTier = '';
+    scene('run', { tier: tiers[0], say: 'กำลังโหลดลง' });
+    const dn = await download(8000, 40e6, v => setDial(v, 'Mbps', 'run'));
     res.down = dn.mbps; used += dn.bytes;
     $('vDown').textContent = fmt(res.down);
 
     $('phase').textContent = 'กำลังวัดความเร็วอัปโหลด';
     setDial(0);
+    lastTier = '';
+    scene('up', { tier: tiers[0], say: 'แบกของขึ้นไปส่ง (อัปโหลด)' });
     try {
-      const up = await upload(8000, 15e6, v => setDial(v));
+      const up = await upload(8000, 15e6, v => setDial(v, 'Mbps', 'up'));
       res.up = up.mbps; used += up.bytes;
       $('vUp').textContent = fmt(res.up);
     } catch { res.up = null; $('vUp').textContent = 'ไม่ได้'; }
@@ -241,9 +270,12 @@ $('start').addEventListener('click', async () => {
     $('phase').textContent = (lost ? 'ping หาย ' + lost + ' จาก 12 ครั้ง · ' : '') + 'วัดเสร็จ ' + clock(res.t);
     $('used').textContent = 'รอบนี้ใช้เน็ตไป ' + (used / 1e6).toFixed(0) + ' MB';
     verdict(res);
+    const md = moodOf(res);
+    scene('idle', { mood: md[0], say: md[1] });
     const h = store.get('nc-hist', []); h.unshift(res); store.set('nc-hist', h.slice(0, 20)); showHist();
   } catch (e) {
     $('phase').textContent = 'วัดไม่สำเร็จ';
+    scene('down', { say: 'วัดไม่สำเร็จ ปิงปิงต่อเซิร์ฟเวอร์ไม่ได้' });
     $('err').textContent = navigator.onLine ? 'ต่อเซิร์ฟเวอร์วัดความเร็วไม่ได้ ลองใหม่อีกครั้ง หรือเช็กว่าเน็ตใช้ได้ไหม' : 'ตอนนี้ไม่มีเน็ต ต่อเน็ตแล้วลองใหม่';
     $('err').hidden = false;
   }
@@ -305,11 +337,14 @@ async function check() {
     fails++;
     if (fails === 2 && dropAt == null) { dropAt = Date.now() - 3000; addLog('drop'); }
     $('sNow').textContent = 'หลุด';
+    if (fails >= 2 && !testing) scene('down', { say: 'เน็ตหลุด ปิงปิงหลับไปก่อน เริ่มหลุดตอน ' + clock(dropAt) });
   } else {
     okN++;
-    if (dropAt != null) { addLog('back', { ms: Date.now() - dropAt }); dropAt = null; }
+    let back = '';
+    if (dropAt != null) { back = 'เน็ตกลับมาแล้ว หลุดไป ' + dur(Date.now() - dropAt) + ' · '; addLog('back', { ms: Date.now() - dropAt }); dropAt = null; }
     fails = 0;
     $('sNow').textContent = Math.round(p);
+    if (!testing) scene('watch', { tier: tiers[0], mood: p > 300 ? 'bad' : '', say: back + 'ปิงปิงเดินตรวจเน็ตอยู่ ping ' + Math.round(p) + ' ms' });
     if (p > 1000) addLog('slow', { ms: p });
   }
   pts.push(p); if (pts.length > 120) pts.shift();
@@ -342,6 +377,7 @@ $('watch').addEventListener('click', () => {
     addLog('start'); lockScreen(); check(); timer = setInterval(check, 3000);
   } else {
     clearInterval(timer); unlockScreen();
+    if (!testing) scene('idle', { say: 'หยุดเฝ้าดูแล้ว' });
     if (dropAt != null) { addLog('back', { ms: Date.now() - dropAt }); dropAt = null; }
     addLog('stop');
   }
