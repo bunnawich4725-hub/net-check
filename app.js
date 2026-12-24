@@ -404,4 +404,8 @@ function draw() {
 const ro = new ResizeObserver(draw); ro.observe(cv);
 
 showStatus(); showLog(); showHist(); loadMeta();
+const demo = new URLSearchParams(location.search).get('demo');
+if (demo === 'up') scene('up', { tier: tiers[1], say: 'ตัวอย่าง: แบกของขึ้นไปส่ง (อัปโหลด)' });
+if (demo === 'down') scene('down', { say: 'ตัวอย่าง: เน็ตหลุด ปิงปิงหลับไปก่อน' });
+if (demo === 'bad') scene('idle', { mood: 'bad', say: 'ตัวอย่าง: เน็ตช้า ปิงปิงเหนื่อยเลย' });
 }
