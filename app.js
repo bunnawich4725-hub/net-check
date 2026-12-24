@@ -403,14 +403,14 @@ function draw() {
   const g = cv.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0, 0, w, h);
   const n = 120, bw = w / n;
   const max = Math.max(150, ...pts.filter(p => p != null));
-  g.fillStyle = '#1e4466';
+  g.fillStyle = '#d6cfbf';
   g.fillRect(0, h - 1, w, 1);
   pts.forEach((p, i) => {
     const x = w - (pts.length - i) * bw;
-    if (p == null) { g.fillStyle = '#ff5c8a'; g.fillRect(x, 0, Math.max(1, bw - 1), h); }
-    else { const bh = Math.max(2, p / max * (h - 18)); g.fillStyle = p > 300 ? '#ffd166' : '#8fd3ff'; g.fillRect(x, h - bh, Math.max(1, bw - 1), bh); }
+    if (p == null) { g.fillStyle = '#b3261e'; g.fillRect(x, 0, Math.max(1, bw - 1), h); }
+    else { const bh = Math.max(2, p / max * (h - 18)); g.fillStyle = p > 300 ? '#9a6400' : '#151412'; g.fillRect(x, h - bh, Math.max(1, bw - 1), bh); }
   });
-  g.fillStyle = '#9fb8cc'; g.font = '12px "IBM Plex Sans Thai", sans-serif';
+  g.fillStyle = '#6b665c'; g.font = '12px "IBM Plex Sans Thai", sans-serif';
   g.fillText('สูงสุด ' + Math.round(max) + ' ms', 6, 14);
 }
 const ro = new ResizeObserver(draw); ro.observe(cv);
