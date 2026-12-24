@@ -59,7 +59,7 @@ async function loadMeta() {
   showStatus();
 }
 addEventListener('online', () => { showStatus(); addLog('online'); });
-addEventListener('offline', () => { showStatus(); addLog('offline'); if (!testing) scene('down', { say: 'มือถือบอกว่าไม่มีเน็ต ปิงปิงหลับไปก่อน' }); });
+addEventListener('offline', () => { showStatus(); addLog('offline'); });
 if (conn && conn.addEventListener) conn.addEventListener('change', showStatus);
 
 /* ---------- single ping ---------- */
@@ -86,36 +86,57 @@ async function ping(timeout = 3000) {
   }
 }
 
-/* ---------- cartoon scene ---------- */
+/* ---------- anime scene ---------- */
 const sc = $('scene');
 const tiers = [
-  [3, 'walk', '1.1s', 'เดินต้วมเตี้ยม เน็ตยังช้าอยู่'],
-  [15, 'jog', '.6s', 'วิ่งเหยาะๆ พอใช้ได้'],
-  [60, 'run', '.38s', 'วิ่งเต็มฝีเท้า เร็วดี'],
-  [150, 'dash', '.26s', 'วิ่งฉิวเลย เร็วมาก'],
-  [Infinity, 'rocket', '.2s', 'ติดจรวดแล้ว เร็วสุดๆ']
+  [3, '1.1s', 'เดินต้วมเตี้ยม เน็ตยังช้า'],
+  [15, '.62s', 'วิ่งเหยาะๆ'],
+  [60, '.4s', 'วิ่งเต็มฝีเท้า'],
+  [150, '.28s', 'วิ่งฉิว'],
+  [Infinity, '.2s', 'เร็วแสง']
 ];
 const tierOf = m => tiers.find(t => m < t[0]);
-function scene(s, opt = {}) {
+function scene(s, say) {
   sc.dataset.s = s;
-  sc.dataset.m = opt.mood || '';
-  if (opt.tier) { sc.dataset.t = opt.tier[1]; sc.style.setProperty('--sp', opt.tier[2]); }
-  if (opt.say) $('say').textContent = opt.say;
+  if (say != null) $('say').textContent = say;
 }
-let lastTier = '';
-function setDial(v, unit = 'Mbps', mode) {
-  $('now').textContent = fmt(v);
-  $('unit').textContent = unit;
-  if (unit === 'ms' || !mode) return;
+let lastTier = null, liveLabel = '';
+function live(v, unit, mode) {
+  $('live').textContent = v == null ? '' : fmt(v) + ' ' + unit;
+  if (!mode) return;
   const t = tierOf(v);
-  if (t[1] === lastTier) return;
-  lastTier = t[1];
-  scene(mode, { tier: t, say: mode === 'up' ? 'แบกของขึ้นไปส่ง (อัปโหลด) · ' + t[3] : 'กำลังโหลดลง · ' + t[3] });
+  if (t === lastTier) return;
+  lastTier = t;
+  sc.style.setProperty('--sp', t[1]);
+  $('say').textContent = liveLabel + ' · ' + t[2];
 }
 function moodOf(r) {
-  if (r.down >= 25 && r.ping < 80) return ['good', 'เน็ตดีมาก ดูวิดีโอ 4K ก็สบาย'];
-  if (r.down < 5 || r.ping > 200) return ['bad', 'เน็ตช้า ปิงปิงเหนื่อยเลย ลองย้ายจุดหรือสลับ WiFi กับเน็ตมือถือดู'];
-  return ['ok', 'เน็ตใช้ได้ งานทั่วไปไม่มีปัญหา'];
+  if (r.down >= 25 && r.ping < 80) return ['ok', 'เน็ตดีมาก'];
+  if (r.down < 5 || r.ping > 200) return ['bad', 'เน็ตช้า'];
+  return ['mid', 'เน็ตพอใช้'];
+}
+function tvShow(r) {
+  const md = moodOf(r);
+  const scr = $('tvScreen'); scr.innerHTML = '';
+  const big = document.createElement('div'); big.className = 'tbig'; big.textContent = fmt(r.down);
+  const sm = document.createElement('small'); sm.textContent = 'Mbps'; big.append(sm);
+  const lab = document.createElement('div'); lab.className = 'tlab'; lab.textContent = 'ความเร็วโหลดลง';
+  const row = document.createElement('div'); row.className = 'trow';
+  for (const [k, v] of [['ขึ้น', r.up == null ? '-' : fmt(r.up)], ['ping', Math.round(r.ping)], ['jitter', Math.round(r.jitter)]]) {
+    const sp = document.createElement('span'); sp.textContent = k + ' ';
+    const b = document.createElement('b'); b.textContent = v; sp.append(b); row.append(sp);
+  }
+  const m = document.createElement('div'); m.className = 'tmood ' + md[0]; m.textContent = md[1];
+  scr.append(big, lab, row, m);
+  $('live').textContent = '';
+  scene('tv', 'กดรีโมท เปิดทีวีดูผล');
+}
+function tvFail(msg) {
+  const scr = $('tvScreen'); scr.innerHTML = '';
+  const d = document.createElement('div'); d.className = 'tfail'; d.textContent = 'ไม่มีสัญญาณ';
+  scr.append(d);
+  $('live').textContent = '';
+  scene('fail', msg);
 }
 
 /* ---------- download ---------- */
@@ -222,65 +243,60 @@ function verdict(r) {
 
 /* ---------- full test ---------- */
 let testing = false;
-$('start').addEventListener('click', async () => {
+async function runTest() {
   if (testing) return;
   testing = true;
-  const btn = $('start'); btn.disabled = true; btn.textContent = 'กำลังวัด';
-  $('err').hidden = true;
-  ['vDown', 'vUp', 'vPing', 'vJit'].forEach(i => $(i).textContent = '-');
+  $('again').hidden = true; $('err').hidden = true; $('vbox').hidden = true;
+  $('start').classList.add('on');
+  await sleep(380);
+  $('start').classList.remove('on');
   const res = { t: Date.now(), type: netType() };
   let used = 0;
   try {
     $('phase').textContent = 'กำลังวัด ping';
-    lastTier = '';
-    scene('ping', { say: 'ปิงปิงกำลังส่งสัญญาณ ดูว่าไปกลับเร็วแค่ไหน' });
+    scene('ping', 'เตรียมตัว วัด ping');
     await ping();
     const ps = []; let lost = 0;
     for (let i = 0; i < 12; i++) {
       const p = await ping();
-      if (p == null) lost++; else { ps.push(p); setDial(p, 'ms'); }
+      if (p == null) lost++; else { ps.push(p); live(p, 'ms'); }
       await sleep(120);
     }
     if (!ps.length) throw new Error('ping');
     res.ping = median(ps);
     res.jitter = ps.length > 1 ? ps.slice(1).reduce((s, p, i) => s + Math.abs(p - ps[i]), 0) / (ps.length - 1) : 0;
     res.loss = lost;
-    $('vPing').textContent = Math.round(res.ping);
-    $('vJit').textContent = Math.round(res.jitter);
 
     $('phase').textContent = 'กำลังวัดความเร็วโหลดลง';
-    lastTier = '';
-    scene('run', { tier: tiers[0], say: 'กำลังโหลดลง' });
-    const dn = await download(8000, 40e6, v => setDial(v, 'Mbps', 'run'));
+    liveLabel = 'วิ่งรอบโลก (โหลดลง)'; lastTier = null;
+    scene('run'); live(0, 'Mbps', 'run');
+    const dn = await download(8000, 40e6, v => live(v, 'Mbps', 'run'));
     res.down = dn.mbps; used += dn.bytes;
-    $('vDown').textContent = fmt(res.down);
 
     $('phase').textContent = 'กำลังวัดความเร็วอัปโหลด';
-    setDial(0);
-    lastTier = '';
-    scene('up', { tier: tiers[0], say: 'แบกของขึ้นไปส่ง (อัปโหลด)' });
+    liveLabel = 'วิ่งกลับ (อัปโหลด)'; lastTier = null;
+    scene('up'); live(0, 'Mbps', 'up');
     try {
-      const up = await upload(8000, 15e6, v => setDial(v, 'Mbps', 'up'));
+      const up = await upload(8000, 15e6, v => live(v, 'Mbps', 'up'));
       res.up = up.mbps; used += up.bytes;
-      $('vUp').textContent = fmt(res.up);
-    } catch { res.up = null; $('vUp').textContent = 'ไม่ได้'; }
+    } catch { res.up = null; }
 
-    setDial(res.down);
-    $('unit').textContent = 'Mbps โหลดลง';
+    tvShow(res);
     $('phase').textContent = (lost ? 'ping หาย ' + lost + ' จาก 12 ครั้ง · ' : '') + 'วัดเสร็จ ' + clock(res.t);
     $('used').textContent = 'รอบนี้ใช้เน็ตไป ' + (used / 1e6).toFixed(0) + ' MB';
     verdict(res);
-    const md = moodOf(res);
-    scene('idle', { mood: md[0], say: md[1] });
     const h = store.get('nc-hist', []); h.unshift(res); store.set('nc-hist', h.slice(0, 20)); showHist();
   } catch (e) {
     $('phase').textContent = 'วัดไม่สำเร็จ';
-    scene('down', { say: 'วัดไม่สำเร็จ ปิงปิงต่อเซิร์ฟเวอร์ไม่ได้' });
+    tvFail('วัดไม่สำเร็จ');
     $('err').textContent = navigator.onLine ? 'ต่อเซิร์ฟเวอร์วัดความเร็วไม่ได้ ลองใหม่อีกครั้ง หรือเช็กว่าเน็ตใช้ได้ไหม' : 'ตอนนี้ไม่มีเน็ต ต่อเน็ตแล้วลองใหม่';
     $('err').hidden = false;
   }
-  btn.disabled = false; btn.textContent = 'วัดอีกครั้ง'; testing = false;
-});
+  await sleep(1600);
+  $('again').hidden = false; testing = false;
+}
+$('start').addEventListener('click', runTest);
+$('again').addEventListener('click', runTest);
 
 function showHist() {
   const h = store.get('nc-hist', []);
@@ -337,14 +353,11 @@ async function check() {
     fails++;
     if (fails === 2 && dropAt == null) { dropAt = Date.now() - 3000; addLog('drop'); }
     $('sNow').textContent = 'หลุด';
-    if (fails >= 2 && !testing) scene('down', { say: 'เน็ตหลุด ปิงปิงหลับไปก่อน เริ่มหลุดตอน ' + clock(dropAt) });
   } else {
     okN++;
-    let back = '';
-    if (dropAt != null) { back = 'เน็ตกลับมาแล้ว หลุดไป ' + dur(Date.now() - dropAt) + ' · '; addLog('back', { ms: Date.now() - dropAt }); dropAt = null; }
+    if (dropAt != null) { addLog('back', { ms: Date.now() - dropAt }); dropAt = null; }
     fails = 0;
     $('sNow').textContent = Math.round(p);
-    if (!testing) scene('watch', { tier: tiers[0], mood: p > 300 ? 'bad' : '', say: back + 'ปิงปิงเดินตรวจเน็ตอยู่ ping ' + Math.round(p) + ' ms' });
     if (p > 1000) addLog('slow', { ms: p });
   }
   pts.push(p); if (pts.length > 120) pts.shift();
@@ -377,7 +390,6 @@ $('watch').addEventListener('click', () => {
     addLog('start'); lockScreen(); check(); timer = setInterval(check, 3000);
   } else {
     clearInterval(timer); unlockScreen();
-    if (!testing) scene('idle', { say: 'หยุดเฝ้าดูแล้ว' });
     if (dropAt != null) { addLog('back', { ms: Date.now() - dropAt }); dropAt = null; }
     addLog('stop');
   }
@@ -404,8 +416,12 @@ function draw() {
 const ro = new ResizeObserver(draw); ro.observe(cv);
 
 showStatus(); showLog(); showHist(); loadMeta();
-const demo = new URLSearchParams(location.search).get('demo');
-if (demo === 'up') scene('up', { tier: tiers[1], say: 'ตัวอย่าง: แบกของขึ้นไปส่ง (อัปโหลด)' });
-if (demo === 'down') scene('down', { say: 'ตัวอย่าง: เน็ตหลุด ปิงปิงหลับไปก่อน' });
-if (demo === 'bad') scene('idle', { mood: 'bad', say: 'ตัวอย่าง: เน็ตช้า ปิงปิงเหนื่อยเลย' });
+const q = new URLSearchParams(location.search);
+if (q.get('still')) sc.classList.add('still');
+const demo = q.get('demo');
+const sample = { down: 85.4, up: 32.1, ping: 24, jitter: 6 };
+if (demo === 'ping') scene('ping', 'ตัวอย่าง: เตรียมตัว วัด ping');
+if (demo === 'run' || demo === 'up') { liveLabel = demo === 'run' ? 'ตัวอย่าง: วิ่งรอบโลก (โหลดลง)' : 'ตัวอย่าง: วิ่งกลับ (อัปโหลด)'; scene(demo); live(85.4, 'Mbps', demo); }
+if (demo === 'tv') tvShow(sample);
+if (demo === 'fail') tvFail('ตัวอย่าง: วัดไม่สำเร็จ');
 }
